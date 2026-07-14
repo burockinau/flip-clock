@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Flip Clock</title>
+<style>
+  :root{
+    --bg: #16161a;
+    --card: #232327;
+    --card-dark: #1b1b1e;
+    --ink: #f0ece1;
+    --amber: #e0a341;
+    --hinge: #0e0e10;
+    --w: 68px;
+    --h: 190px;
+  }
+  *{ box-sizing: border-box; }
+  html,body{
+    margin:0; padding:0; height:100%;
+    background: transparent;
+    display:flex; align-items:center; justify-content:center;
+    font-family: 'Courier New', ui-monospace, Menlo, monospace;
+  }
+  .panel{
+    display:flex;
+    flex-direction: column;
+    align-items:center;
+    gap: 16px;
+    padding: 28px 36px 32px;
+    background: var(--bg);
+    border-radius: 18px;
+    box-shadow: 0 1px 0 rgba(255,255,255,0.04) inset, 0 16px 40px rgba(0,0,0,0.35);
+  }
+  .date-row{
+    display:flex;
+    align-items:baseline;
+    gap: 10px;
+    padding-bottom: 14px;
+    border-bottom: 1px solid rgba(224,163,65,0.18);
+    width: 100%;
+    justify-content: center;
+  }
+  .day{
+    font-size: 22px;
+    letter-spacing: 5px;
+    color: var(--amber);
+    font-weight: 700;
+    text-transform: uppercase;
+  }
+  .dot{
+    color: var(--amber);
+    opacity: 0.5;
+    font-size: 18px;
+  }
+  .date{
+    font-size: 22px;
+    letter-spacing: 3px;
+    color: var(--ink);
+    opacity: 0.75;
+    font-weight: 700;
+    text-transform: uppercase;
+  }
+  .board{
+    display:flex;
+    align-items:center;
+    gap: 18px;
+  }
+  .group{
+    display:flex;
+    flex-direction: column;
+    align-items:center;
+    gap:8px;
+  }
+  .digits{
+    display:flex;
+    gap:8px;
+  }
+  .label{
+    font-size: 20px;
+    letter-spacing: 5px;
+    color: var(--amber);
+    font-weight: 700;
+    opacity: 0.85;
+  }
+  .sep{
+    font-size: 80px;
+    color: var(--amber);
+    font-weight: 700;
+    align-self: center;
+    margin: 0 -2px 40px -2px;
+    animation: blink 1s steps(1) infinite;
+  }
+  @keyframes blink{ 50%{ opacity: 0.15; } }
+
+  .flip{
+    position: relative;
+    width: var(--w);
+    height: var(--h);
+    perspective: 300px;
+    border-radius: 6px;
+    box-shadow: 0 1px 1px rgba(0,0,0,0.4);
+  }
+
+  /* glyph: full-height text block, centered vertically/horizontally.
+     Each half clips this via overflow:hidden and a translateY offset,
+     so the SAME glyph is cut cleanly in two instead of two separate
+     copies overlapping. */
+  .glyph{
+    position:absolute;
+    left:0; top:0;
+    width: var(--w);
+    height: var(--h);
+    line-height: var(--h);
+    text-align:center;
+    font-size: 130px;
+    font-weight: 700;
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .half{
+    position:absolute;
+    left:0; right:0;
+    height:50%;
+    overflow:hidden;
+  }
+  .half.top{ top:0; background:var(--card); border-radius:6px 6px 0 0; }
+  .half.bottom{ top:50%; background:var(--card-dark); border-radius:0 0 6px 6px; }
+  .half.bottom .glyph{ top: calc(var(--h) * -0.5); }
+
+  .hinge{
+    position:absolute;
+    left:0; right:0; top:50%;
+    height:2px;
+    background: var(--hinge);
+    transform: translateY(-1px);
+    z-index: 5;
+    pointer-events:none;
+  }
+
+  /* animated leaves, hidden until playing */
+  .leaf{
+    position:absolute;
+    left:0; right:0;
+    height:50%;
+    overflow:hidden;
+    z-index: 6;
+    backface-visibility: hidden;
+    visibility:hidden;
+  }
+  .leaf.front{
+    top:0;
+    background: var(--card);
+    border-radius: 6px 6px 0 0;
+    transform-origin: bottom;
+    transform: rotateX(0deg);
+  }
+  .leaf.back{
+    top:50%;
+    background: var(--card-dark);
+    border-radius: 0 0 6px 6px;
+    transform-origin: top;
+    transform: rotateX(90deg);
+  }
+  .leaf.back .glyph{ top: calc(var(--h) * -0.5); }
+
+  .flip.playing .leaf{ visibility: visible; }
+  .flip.playing .leaf.front{
+    animation: flipFront 0.32s cubic-bezier(.4,0,.2,1) forwards;
+  }
+  .flip.playing .leaf.back{
+    animation: flipBack 0.32s cubic-bezier(.4,0,.2,1) forwards;
+  }
+  @keyframes flipFront{
+    0%{ transform: rotateX(0deg); }
+    100%{ transform: rotateX(-90deg); }
+  }
+  @keyframes flipBack{
+    0%{ transform: rotateX(90deg); }
+    100%{ transform: rotateX(0deg); }
+  }
+</style>
+</head>
+<body>
+
+<div class="panel">
+  <div class="date-row">
+    <span class="day" id="day">MONDAY</span>
+    <span class="dot">&#8226;</span>
+    <span class="date" id="date">JAN 1, 2026</span>
+  </div>
+  <div class="board" id="board">
+    <div class="group">
+      <div class="digits" id="hh"></div>
+      <div class="label">HOURS</div>
+    </div>
+    <div class="sep">:</div>
+    <div class="group">
+      <div class="digits" id="mm"></div>
+      <div class="label">MINUTES</div>
+    </div>
+    <div class="sep">:</div>
+    <div class="group">
+      <div class="digits" id="ss"></div>
+      <div class="label">SECONDS</div>
+    </div>
+  </div>
+</div>
+
+<script>
+function makeFlip(){
+  const el = document.createElement('div');
+  el.className = 'flip';
+  el.innerHTML = `
+    <div class="half top"><div class="glyph">0</div></div>
+    <div class="half bottom"><div class="glyph">0</div></div>
+    <div class="leaf front"><div class="glyph">0</div></div>
+    <div class="leaf back"><div class="glyph">0</div></div>
+    <div class="hinge"></div>
+  `;
+  el.current = '0';
+  el.animating = false;
+  return el;
+}
+
+function setValue(flip, val){
+  if(flip.current === val || flip.animating) {
+    if(flip.current !== val && flip.animating){
+      // queue the latest value; will be picked up after current anim ends
+      flip.pending = val;
+    }
+    return;
+  }
+
+  const topGlyph = flip.querySelector('.half.top .glyph');
+  const bottomGlyph = flip.querySelector('.half.bottom .glyph');
+  const frontGlyph = flip.querySelector('.leaf.front .glyph');
+  const backGlyph = flip.querySelector('.leaf.back .glyph');
+
+  frontGlyph.textContent = flip.current; // leaf front shows OLD value flipping away
+  backGlyph.textContent = val;           // leaf back shows NEW value flipping in
+  bottomGlyph.textContent = val;         // bottom half already updated (revealed as back leaf settles)
+
+  flip.animating = true;
+  flip.classList.remove('playing');
+  void flip.offsetWidth; // restart animation
+  flip.classList.add('playing');
+
+  setTimeout(() => {
+    topGlyph.textContent = val;
+    flip.classList.remove('playing');
+    flip.current = val;
+    flip.animating = false;
+    if(flip.pending && flip.pending !== flip.current){
+      const next = flip.pending;
+      flip.pending = null;
+      setValue(flip, next);
+    }
+  }, 320);
+}
+
+function buildGroup(containerId, count){
+  const container = document.getElementById(containerId);
+  const flips = [];
+  for(let i=0;i<count;i++){
+    const f = makeFlip();
+    container.appendChild(f);
+    flips.push(f);
+  }
+  return flips;
+}
+
+const hh = buildGroup('hh', 2);
+const mm = buildGroup('mm', 2);
+const ss = buildGroup('ss', 2);
+
+const DAYS = ['SUNDAY','MONDAY','TUESDAY','WEDNESDAY','THURSDAY','FRIDAY','SATURDAY'];
+const MONTHS = ['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
+const dayEl = document.getElementById('day');
+const dateEl = document.getElementById('date');
+let lastDateStr = '';
+
+function update(){
+  const now = new Date();
+  const h = String(now.getHours()).padStart(2,'0');
+  const m = String(now.getMinutes()).padStart(2,'0');
+  const s = String(now.getSeconds()).padStart(2,'0');
+  setValue(hh[0], h[0]); setValue(hh[1], h[1]);
+  setValue(mm[0], m[0]); setValue(mm[1], m[1]);
+  setValue(ss[0], s[0]); setValue(ss[1], s[1]);
+
+  const dateStr = now.toDateString();
+  if(dateStr !== lastDateStr){
+    lastDateStr = dateStr;
+    dayEl.textContent = DAYS[now.getDay()];
+    dateEl.textContent = `${MONTHS[now.getMonth()]} ${now.getDate()}, ${now.getFullYear()}`;
+  }
+}
+
+update();
+setInterval(update, 1000);
+</script>
+
+</body>
+</html>
